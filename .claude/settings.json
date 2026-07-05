@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(start \"\" \"c:\\\\Users\\\\user\\\\Desktop\\\\오빠꺼\\\\인스타카드뉴스\\\\분류기.html\")",
+      "Bash(gh auth *)",
+      "Bash(gh --version)",
+      "Bash(gh api *)"
+    ]
+  }
+}
