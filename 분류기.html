@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>@alter_magazine 결과물 분류기</title>
+<style>
+  :root {
+    --bg: #f5f5f7;
+    --panel: #ffffff;
+    --border: #e0e0e5;
+    --text: #1c1c1e;
+    --sub: #6b6b70;
+    --accent: #4f46e5;
+    --accent-bg: #eef0ff;
+    --code-bg: #f0f0f3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #17181c;
+      --panel: #212228;
+      --border: #34353b;
+      --text: #ececed;
+      --sub: #9a9aa0;
+      --accent: #8b85ff;
+      --accent-bg: #2a2850;
+      --code-bg: #2a2b31;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", "Malgun Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  header {
+    padding: 20px 24px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 {
+    font-size: 18px;
+    margin: 0 0 4px;
+  }
+  header p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--sub);
+  }
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(320px, 1fr) minmax(400px, 1.4fr);
+    gap: 16px;
+    padding: 16px;
+    align-items: start;
+  }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+  .input-panel {
+    position: sticky;
+    top: 16px;
+  }
+  textarea {
+    width: 100%;
+    min-height: 420px;
+    resize: vertical;
+    background: var(--code-bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    font-size: 13px;
+    line-height: 1.5;
+    font-family: inherit;
+  }
+  .btn-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+    flex-wrap: wrap;
+  }
+  button {
+    cursor: pointer;
+    border: 1px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    border-radius: 7px;
+    padding: 7px 12px;
+    font-size: 13px;
+  }
+  button.primary {
+    background: var(--accent);
+    color: white;
+    border-color: var(--accent);
+    font-weight: 600;
+  }
+  button:hover { opacity: 0.85; }
+  .status {
+    font-size: 12px;
+    color: var(--sub);
+    margin-top: 8px;
+    min-height: 16px;
+  }
+  .results { display: flex; flex-direction: column; gap: 12px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--accent-bg);
+    cursor: pointer;
+  }
+  .card-head .tag {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    letter-spacing: 0.03em;
+  }
+  .card-head .title {
+    font-size: 14px;
+    font-weight: 600;
+    margin-top: 2px;
+  }
+  .card-head .copy-btn {
+    flex-shrink: 0;
+  }
+  .card-body {
+    padding: 12px 14px;
+    white-space: pre-wrap;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .card-body.collapsed { display: none; }
+  .sub-item {
+    border-top: 1px dashed var(--border);
+    padding-top: 10px;
+    margin-top: 10px;
+  }
+  .sub-item:first-child { border-top: none; margin-top: 0; padding-top: 0; }
+  .sub-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--sub);
+    margin-bottom: 4px;
+  }
+  .empty {
+    color: var(--sub);
+    font-size: 13px;
+    padding: 30px 10px;
+    text-align: center;
+  }
+  code, .mono { font-family: "Consolas", monospace; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>@alter_magazine 결과물 분류기</h1>
+  <p>클로드/GPT가 지침 형식([1], [2-1], [3]…)으로 만든 카드뉴스 제작안을 붙여넣으면, 항목별로 자동 분리합니다. API 키 없이 브라우저에서만 동작하며 텍스트는 어디로도 전송되지 않습니다.</p>
+</header>
+
+<div class="layout">
+  <div class="panel input-panel">
+    <textarea id="input" placeholder="여기에 클로드/GPT가 만든 결과물 전체를 붙여넣으세요.
+
+예:
+### [1] 카드뉴스 방향
+...
+### [2] Midjourney 프롬프트
+#### [2-1] 최종 추천 커버 이미지 프롬프트
+...
+### [3] 커버 제목 후보
+...
+"></textarea>
+    <div class="btn-row">
+      <button class="primary" onclick="parseInput()">분류하기</button>
+      <button onclick="loadSample()">예시 불러오기</button>
+      <button onclick="clearAll()">초기화</button>
+    </div>
+    <div class="status" id="status"></div>
+  </div>
+
+  <div class="panel">
+    <div class="results" id="results">
+      <div class="empty">왼쪽에 텍스트를 붙여넣고 "분류하기"를 누르세요.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = "altermag_classifier_input";
+
+// 지침 19번 출력 형식 기준 섹션 정의
+const SECTION_DEFS = [
+  { key: "1",   label: "카드뉴스 방향" },
+  { key: "2",   label: "Midjourney 프롬프트" },
+  { key: "2-1", label: "최종 추천 커버 이미지 프롬프트" },
+  { key: "2-2", label: "A. 메인 커버형" },
+  { key: "2-3", label: "B. 강한 뉴스썸네일형" },
+  { key: "2-4", label: "C. 설명형 / 연구실형" },
+  { key: "3",   label: "커버 제목 후보" },
+  { key: "4",   label: "최종 추천 제목" },
+  { key: "5",   label: "3장 카드뉴스 구성" },
+  { key: "6",   label: "인스타 본문" },
+  { key: "7",   label: "Canva 편집 가이드" },
+  { key: "8",   label: "저작권/과장 주의 표현" },
+  { key: "9",   label: "사용자가 최종 확정할 항목" },
+];
+const LABEL_BY_KEY = Object.fromEntries(SECTION_DEFS.map(d => [d.key, d.label]));
+
+// 최상위로 취급할 섹션(하위 항목은 여기에 묶여서 표시됨)
+const TOP_LEVEL_KEYS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
+
+function normalizeKey(raw) {
+  return raw.replace(/\s+/g, "");
+}
+
+function parseInput() {
+  const raw = document.getElementById("input").value;
+  localStorage.setItem(STORAGE_KEY, raw);
+  const status = document.getElementById("status");
+  const resultsEl = document.getElementById("results");
+
+  if (!raw.trim()) {
+    resultsEl.innerHTML = '<div class="empty">텍스트가 비어 있습니다.</div>';
+    status.textContent = "";
+    return;
+  }
+
+  // 헤더 패턴: 줄 시작에 (#*공백 등) + [숫자] 또는 [숫자-숫자] + 나머지 제목 텍스트
+  const headerRegex = /^[ \t]*[#>*]{0,4}[ \t]*\[(\d+(?:-\d+)?)\][ \t]*\.?[ \t]*([^\n]*)$/gm;
+
+  const matches = [];
+  let m;
+  while ((m = headerRegex.exec(raw)) !== null) {
+    matches.push({
+      key: normalizeKey(m[1]),
+      titleFromText: m[2].trim(),
+      index: m.index,
+      matchLength: m[0].length,
+    });
+  }
+
+  if (matches.length === 0) {
+    resultsEl.innerHTML =
+      '<div class="empty">[1], [2-1] 같은 섹션 헤더를 찾지 못했습니다.<br>결과물이 지침 19번 출력 형식을 따르는지 확인해주세요.</div>';
+    status.textContent = "0개 섹션 인식됨";
+    return;
+  }
+
+  // 각 매치 사이 구간을 본문으로 잘라내기
+  const sections = [];
+  for (let i = 0; i < matches.length; i++) {
+    const start = matches[i].index + matches[i].matchLength;
+    const end = i + 1 < matches.length ? matches[i + 1].index : raw.length;
+    const body = raw.slice(start, end).trim();
+    sections.push({
+      key: matches[i].key,
+      title: matches[i].titleFromText || LABEL_BY_KEY[matches[i].key] || "",
+      body,
+    });
+  }
+
+  renderSections(sections);
+  status.textContent = `${sections.length}개 섹션 인식됨`;
+}
+
+function renderSections(sections) {
+  const resultsEl = document.getElementById("results");
+  resultsEl.innerHTML = "";
+
+  // key 기준으로 그룹핑: "2-1" 은 "2"의 하위 항목으로
+  const topMap = new Map();
+  const orphanSubs = [];
+
+  for (const sec of sections) {
+    const topKey = sec.key.split("-")[0];
+    if (!topMap.has(topKey)) {
+      topMap.set(topKey, { key: topKey, title: LABEL_BY_KEY[topKey] || "", body: "", subs: [] });
+    }
+    const bucket = topMap.get(topKey);
+    if (sec.key === topKey) {
+      bucket.title = sec.title || bucket.title;
+      bucket.body = sec.body;
+    } else {
+      bucket.subs.push(sec);
+    }
+  }
+
+  // 원래 등장 순서 유지하면서 렌더
+  const seen = new Set();
+  const orderedKeys = [];
+  for (const sec of sections) {
+    const topKey = sec.key.split("-")[0];
+    if (!seen.has(topKey)) {
+      seen.add(topKey);
+      orderedKeys.push(topKey);
+    }
+  }
+
+  for (const topKey of orderedKeys) {
+    const bucket = topMap.get(topKey);
+    resultsEl.appendChild(buildCard(bucket));
+  }
+}
+
+function buildCard(bucket) {
+  const card = document.createElement("div");
+  card.className = "card";
+
+  const head = document.createElement("div");
+  head.className = "card-head";
+
+  const left = document.createElement("div");
+  left.innerHTML = `<div class="tag">[${bucket.key}]</div><div class="title">${escapeHtml(bucket.title || "제목 없음")}</div>`;
+
+  const copyBtn = document.createElement("button");
+  copyBtn.className = "copy-btn";
+  copyBtn.textContent = "복사";
+  copyBtn.onclick = (e) => {
+    e.stopPropagation();
+    const fullText = buildFullText(bucket);
+    navigator.clipboard.writeText(fullText).then(() => {
+      copyBtn.textContent = "복사됨!";
+      setTimeout(() => (copyBtn.textContent = "복사"), 1200);
+    });
+  };
+
+  head.appendChild(left);
+  head.appendChild(copyBtn);
+
+  const body = document.createElement("div");
+  body.className = "card-body";
+
+  if (bucket.body) {
+    const mainDiv = document.createElement("div");
+    mainDiv.textContent = bucket.body;
+    body.appendChild(mainDiv);
+  }
+
+  for (const sub of bucket.subs) {
+    const subDiv = document.createElement("div");
+    subDiv.className = "sub-item";
+    const labelDiv = document.createElement("div");
+    labelDiv.className = "sub-label";
+    labelDiv.textContent = `[${sub.key}] ${sub.title}`;
+    const bodyDiv = document.createElement("div");
+    bodyDiv.textContent = sub.body;
+    subDiv.appendChild(labelDiv);
+    subDiv.appendChild(bodyDiv);
+    body.appendChild(subDiv);
+  }
+
+  if (!bucket.body && bucket.subs.length === 0) {
+    body.innerHTML = '<span style="color:var(--sub)">(내용 없음)</span>';
+  }
+
+  head.onclick = () => body.classList.toggle("collapsed");
+
+  card.appendChild(head);
+  card.appendChild(body);
+  return card;
+}
+
+function buildFullText(bucket) {
+  let text = `[${bucket.key}] ${bucket.title}\n${bucket.body}`;
+  for (const sub of bucket.subs) {
+    text += `\n\n[${sub.key}] ${sub.title}\n${sub.body}`;
+  }
+  return text.trim();
+}
+
+function escapeHtml(str) {
+  const div = document.createElement("div");
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function clearAll() {
+  document.getElementById("input").value = "";
+  localStorage.removeItem(STORAGE_KEY);
+  document.getElementById("results").innerHTML =
+    '<div class="empty">왼쪽에 텍스트를 붙여넣고 "분류하기"를 누르세요.</div>';
+  document.getElementById("status").textContent = "";
+}
+
+function loadSample() {
+  document.getElementById("input").value = SAMPLE_TEXT;
+  parseInput();
+}
+
+const SAMPLE_TEXT = `### [1] 카드뉴스 방향
+과학/기술 주제로 @alter_magazine에 적합합니다. 민감 주제 아님. 후킹 강도는 중간~강. 출처 표기 필요 (연구 기반). 3장 구성으로 충분합니다.
+
+### [2] Midjourney 프롬프트
+
+#### [2-1] 최종 추천 커버 이미지 프롬프트
+/imagine prompt: a Madagascar hissing cockroach wearing a tiny 3D-printed scuba suit with oxygen tubes, underwater in a shallow flooded tunnel, highly realistic editorial news cover image, strong central subject, photorealistic, slightly cinematic documentary style, natural but dramatic lighting, vertical Instagram news card composition, lower third suitable for bold headline overlay, no text, no letters, no logos, ultra detailed --ar 4:5 --style raw --v 6.1
+
+#### [2-2] A. 메인 커버형
+/imagine prompt: a highly realistic editorial news photo of a cyborg cockroach in scuba gear underwater, strong central subject, photorealistic, no text, no letters, no logos --ar 4:5 --style raw --v 6.1
+
+#### [2-3] B. 강한 뉴스썸네일형
+/imagine prompt: a dramatic but realistic magazine-style news cover image of a cockroach in a miniature scuba suit underwater, high contrast, no text, no letters, no logos --ar 4:5 --style raw --v 6.1
+
+#### [2-4] C. 설명형 / 연구실형
+/imagine prompt: a realistic science editorial image showing a 3D-printed micro scuba suit attached to an insect, professional documentary photography, no text, no letters, no logos --ar 4:5 --style raw --v 6.1
+
+### [3] 커버 제목 후보
+바퀴벌레에게 스쿠버 수트 입혔더니
+물속에서 '3시간' 움직였다
+
+사이보그 바퀴벌레
+물속 탐사 로봇으로 변신하다
+
+### [4] 최종 추천 제목
+바퀴벌레에게 스쿠버 수트 입혔더니
+물속에서 '3시간' 움직였다
+(숫자와 의외성을 함께 담아 클릭을 유도하면서도 과장 없이 사실을 전달합니다.)
+
+### [5] 3장 카드뉴스 구성
+1장 커버: @alter_magazine / 최종 추천 제목
+2장 핵심 설명: 싱가포르와 일본 연구진이 초소형 3D 프린팅 스쿠버 수트를 개발했습니다.
+3장 의미 정리: 재난 구조 로봇 개발에 응용될 수 있습니다. Source: Nature Communications / NTU Singapore
+
+### [6] 인스타 본문
+바퀴벌레에게 스쿠버 수트 입혔더니
+물속에서 '3시간' 움직였다
+
+싱가포르와 일본 공동 연구진이 마다가스카르 바퀴벌레에게 초소형 3D 프린팅 스쿠버 수트를 씌우는 실험을 진행했습니다...
+
+### [7] Canva 편집 가이드
+배경: 커버 이미지 전체 사용 / 하단 그라데이션 검정 60~85% / 제목 좌측 정렬 2줄
+
+### [8] 저작권/과장 주의 표현
+피해야 할 표현: 세계 최초, 완벽하게 성공
+안전한 표현: 가능성을 보였다, 실험에서 확인됐다
+
+### [9] 사용자가 최종 확정할 항목
+1. 최종 커버 제목: 확정 필요
+2. 프롬프트 버전: 2-1 사용 권장
+3. 최종 이미지: 사용자 선택 필요
+4. 출처 표기: 본문 마지막
+5. CTA 사용 여부: 미사용
+6. 슬라이드 수: 3장 유지`;
+
+// 새로고침해도 마지막 입력 복원
+window.addEventListener("DOMContentLoaded", () => {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  if (saved) {
+    document.getElementById("input").value = saved;
+  }
+});
+</script>
+
+</body>
+</html>
